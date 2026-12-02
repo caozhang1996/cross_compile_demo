@@ -52,10 +52,20 @@ std::vector<fs::path> CollectImages(const fs::path &dir)
 
   for (const auto &entry : fs::recursive_directory_iterator(dir))
   {
-    if (!entry.is_regular_file()) continue;
+    if (!entry.is_regular_file())
+    {
+      continue;
+    }
+
+    // entry: fs::directory_entry	目录里的一个条目(文件或子目录)
+    // .path(): const fs::path&	这个条目的完整路径,如 /test_images/left/00.png
+    // .extension(): fs::path	路径末尾的扩展名部分, 含点, 如 .png
+    // .string()	std::string 把这个"路径类型"转回最普通的字符串
     std::string ext = entry.path().extension().string();
     if (ext == ".png" || ext == ".jpg" || ext == ".jpeg")
+    {
       imgs.push_back(entry.path());
+    }
   }
   std::sort(imgs.begin(), imgs.end());  // 让输出顺序稳定
   return imgs;
