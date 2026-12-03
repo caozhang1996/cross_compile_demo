@@ -62,7 +62,19 @@ if(CMAKE_CROSSCOMPILING)
   target_include_directories(fast_check_chessboard PRIVATE ${OpenCV_INCLUDE_DIRS})
   target_link_libraries(fast_check_chessboard PRIVATE ${OpenCV_LIBS})
 
-  install(TARGETS fast_check_chessboard
+
+  add_executable(draw_points
+    src/opencv_demo/draw_points/src/main.cpp
+    src/opencv_demo/draw_points/src/prompt_box.cpp
+  )
+
+  target_compile_features(draw_points PRIVATE cxx_std_17)  # main.cpp 用了 std::filesystem
+  target_include_directories(draw_points PRIVATE
+    ${OpenCV_INCLUDE_DIRS}
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/opencv_demo/draw_points/include)
+  target_link_libraries(draw_points PRIVATE ${OpenCV_LIBS})
+
+  install(TARGETS draw_points
     RUNTIME DESTINATION lib/${PROJECT_NAME}
   )
 
