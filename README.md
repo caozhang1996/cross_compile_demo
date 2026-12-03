@@ -2,11 +2,12 @@
 
 CMake 交叉编译学习 demo：**一套 CMakeLists.txt，原生/x86 与交叉/aarch64 双产物**，没有 ARM 板时用 qemu 伪板运行验证。
 
-工程里有三个可执行程序，对应三条学习主线：
+工程里有四个可执行程序，对应四条学习主线：
 
 - **`cross_compile_demo`**：纯 C++ 演示程序——自报编译架构 + 用 STL 验证交叉链路，入门交叉编译；
 - **`cuda_demo`**：真正的 GPU 加速程序——向量相加 kernel，CPU/GPU 对比 + 校验，入门 CUDA；
-- **`fast_check_chessboard`**：OpenCV 交叉编译产物——对一批图像做棋盘格快速检测（标定预检），把 **第三方库（OpenCV）接入交叉工具链** 这条线走通，入门"交叉编译 + 第三方依赖"。详见下文「fast_check_chessboard」一节。
+- **`fast_check_chessboard`**：OpenCV 交叉编译产物——对一批图像做棋盘格快速检测（标定预检），把 **第三方库（OpenCV）接入交叉工具链** 这条线走通，入门"交叉编译 + 第三方依赖"。详见下文「fast_check_chessboard」一节；
+- **`draw_points`**：OpenCV 交叉编译产物——在图像上画出"棋盘格期望摆放位置"的绿色引导框（PromptBox 引导框），把 **C++ 静态数据表 + map 组合键 + 命令行参数交给 qemu 伪板** 这条线走通。详见下文「draw_points」一节。
 
 > 需要：`cmake ≥ 3.20`、`g++-aarch64-linux-gnu`；CUDA 部分需要宿主 nvcc（CUDA 工具包）与**目标侧** CUDA 头文件/库（本工程在虚拟根目录 `/sysroot` 里，见下文）。OpenCV 部分需要**目标侧** aarch64 版 OpenCV（本工程在 `/opt/3rdparty/OpenCV`，见下文）。伪板运行需要 `qemu-user`——没装就装上：`sudo apt install qemu-user`。
 
@@ -19,7 +20,7 @@ sudo apt install g++-aarch64-linux-gnu qemu-user
 # 原生编译（x86_64）：纯 C++，不启用 CUDA，直接运行
 ./build.sh native
 
-# 交叉编译（aarch64）：一次产出 cross_compile_demo + cuda_demo + fast_check_chessboard
+# 交叉编译（aarch64）：一次产出 cross_compile_demo + cuda_demo + fast_check_chessboard + draw_points
 ./build.sh cross
 
 # 伪板运行交叉产物（qemu-aarch64 仿真，无需 ARM 板）
@@ -27,6 +28,9 @@ sudo apt install g++-aarch64-linux-gnu qemu-user
 
 # 伪板运行棋盘格检测（OpenCV 产物），默认扫描 test_images 目录
 ./build.sh run fast_check_chessboard
+
+# 伪板运行引导框画框 demo：<输入图像> <输出文件夹>
+./build.sh run draw_points src/opencv_demo/draw_points/test_images/lena.jpg out_boxes
 
 # CTest：原生 + 交叉（qemu 仿真）各跑一遍
 ./build.sh test
@@ -54,9 +58,16 @@ sudo apt install g++-aarch64-linux-gnu qemu-user
 │   ├── cuda_demo/                          # GPU 演示（floatx / vec_add / rgb2gray）
 │   │   └── main.cu                         # GPU 演示：向量相加（五幕教学注释）
 │   └── opencv_demo/
-│       └── fast_check_chessboard/
-│           ├── main.cpp                    # OpenCV 棋盘格快速检测（标定预检）
-│           └── test_images/                # 测试图：left/ + right/ 各 18 张（36 张 11×8 棋盘）
+│       ├── fast_check_chessboard/
+│       │   ├── main.cpp                    # OpenCV 棋盘格快速检测（标定预检）
+│       │   └── test_images/                # 测试图：left/ + right/ 各 18 张（36 张 11×8 棋盘）
+│       └── draw_points/
+│           ├── include/
+│           │   ├── prompt_box.h            # 给图像画引导框的类（组合键→位姿表）
+│           │   └── corners_{sensing,gemini}.h  # 位姿常量表：比例坐标（不含像素）
+│           └── src/
+│               ├── main.cpp                # 读图像→遍历位姿→逐张画框保存
+│               └── prompt_box.cpp          # PromptBox 实现
 ├── toolchains/
 │   └── aarch64-linux-gnu.toolchain.cmake   # 交叉工具链定义（逐行注释）
 │
@@ -184,6 +195,48 @@ ssh 用户@<Orin板IP> './cuda_demo'
 
 `CALIB_CB_FAST_CHECK` 是**快速粗判，可能漏检**（真棋盘被当没有）。标定"正式采集"要的是不漏——那一步用 `CALIB_CB_FILTER_QUADS`（带四边形精校验，更慢但更可靠）。本 demo 定位是"预检/演示"，取舍注明在这里。
 
+## draw_points：把"期望摆放位置"画到图上
+
+**它是什么**：在一张图像上画出**棋盘格期望摆放位置**的绿色引导框（PromptBox）——提示"棋盘在画面里应该摆在哪、大致什么姿态",让拍摄者照着框把棋盘摆正再拍。它和 `fast_check_chessboard` 是同一流程的两端：`draw_points` 管"拍之前把板摆哪"（画期望位置），`fast_check_chessboard` 管"拍之后棋盘在哪"（检测有没有棋盘）。这个 demo 的学习点是 **C++ 静态数据表 + `std::map` 组合键 + 命令行参数交给 qemu 伪板**。
+
+### 设计：比例坐标，不关心里面像素是多少
+
+位姿数据存在头文件常量表里（[corners_sensing.h](src/opencv_demo/draw_points/include/corners_sensing.h)、[corners_gemini.h](src/opencv_demo/draw_points/include/corners_gemini.h)）：
+
+```cpp
+struct PointUsingRatio { float uRatio, vRatio; };   // 0~1 归一化坐标
+struct ChessboardPose { int index; PointUsingRatio points[4]; };  // 四个角
+```
+
+- **存的是比例不是像素** → 同一份数据适配任意分辨率，画框时才乘 `(w, h)` 转像素（[prompt_box.cpp](src/opencv_demo/draw_points/src/prompt_box.cpp) 的 `round(p.uRatio * w)`）
+- **每张表两个数组**：`*CalibPoses`（18 个位姿）和 `*ValiPoses`（5 个位姿）
+- **[prompt_box.h](src/opencv_demo/draw_points/include/prompt_box.h) 用组合键查表**：`std::map<std::pair<CameraType, PictureType>, std::vector<ChessboardPose>>`——"哪台相机 × 哪类图" 对应一组位姿
+
+### 一个值得留意的小设计：数据表为什么是 C 数组
+
+位姿常量写在头文件里用的是 **C 数组 + 命名空间级 `static const`**，而不是 `static const std::vector`。原因是两种初始化的性质不同：
+
+- C 数组是**静态初始化**——编译期就躺进只读数据段，程序里任何时刻读它都安全
+- `static const std::vector=...` 是**动态初始化**——运行时才执行构造函数（堆分配），而全局对象跨 TU 的初始化顺序是**未定义**的（"静态初始化顺序混乱"），头文件被多个 .cpp 包含时容易踩雷
+
+所以"静态只读数据表用 C 数组"是推荐做法；真想用 vector 会放进函数局部 static（延迟到首次调用才构造）。改成模板 `toVec(const T(&arr)[N])` 承接数组长度即可喂给构造函数（`std::begin/end` 需要数组长度才能算出 `end`）。
+
+### 怎么跑
+
+```bash
+./build.sh cross                                        # 编译 + 安装
+./build.sh run draw_points <输入图像> <输出文件夹>
+# 例：
+./build.sh run draw_points src/opencv_demo/draw_points/test_images/lena.jpg out_boxes
+# → 生成 out_boxes/draw_box_00.png, draw_box_01.png, … （画到哪个位姿没有为止）
+```
+
+> build.sh 的 `run draw_points` 会像 fast_check 一样自动设 `LD_LIBRARY_PATH`（OpenCV 库）和 `QEMU_LD_PREFIX=/sysroot`（系统库），所以 OpenCV 的依赖清单和「fast_check_chessboard / 依赖清单」一节完全一致，不再重述。
+
+### 一个值得留意的运行细节：相对路径的基准是 CWD
+
+`cv::imwrite("out_boxes/x.png")` 这类相对路径，**以进程当前工作目录（CWD）为基准，与可执行程序所在位置无关**。所以通过 `./build.sh run draw_points ...` 时，输出落在你启动 build.sh 的那个目录下（通常就是工程根）。如果想输出到指定目录，把输出文件夹参数传完整路径即可，程序内用 `fs::path(out_dir) / filename` 拼接（平台无关）。
+
 ## 踩坑记录（都是真跑出来的）
 
 | 现象 | 根因 | 解法 |
@@ -224,7 +277,7 @@ ssh 用户@<Orin板IP> './cuda_demo'
 | `SYSTEM_TAG` | `orin-8.6.2`（toolchain 走 CUDA 12.2 分支） |
 | GPU | 容器内无（无 `/dev/nvidia*`、无 `nvidia-smi`） |
 | 仿真 | qemu-user（`sudo apt install qemu-user`）；`run-on-qemu.sh` 可用 `QEMU_LD_PREFIX=/sysroot` 指定伪板根目录；OpenCV 库用 `LD_LIBRARY_PATH=/opt/3rdparty/OpenCV/lib` 补 |
-| 验证结果 | 原生/cross CTest 各 1/1 Passed；cross 一次产出 cross_compile_demo + cuda_demo + fast_check_chessboard；`file` 确认 aarch64 架构、`cuda_demo` 内嵌 sm_87；`fast_check_chessboard` 在 qemu 下对 36 张测试图 36/36 检出棋盘格 |
+| 验证结果 | 原生/cross CTest 各 1/1 Passed；cross 一次产出 cross_compile_demo + cuda_demo + fast_check_chessboard + draw_points；`file` 确认 aarch64 架构、`cuda_demo` 内嵌 sm_87；`fast_check_chessboard` 在 qemu 下对 36 张测试图 36/36 检出棋盘格 |
 
 ## 交叉编译笔记学习
 https://docs.qq.com/doc/DQ2ZvQm9NVnJHS01W
