@@ -80,7 +80,16 @@ namespace stereo_calib
       pts.emplace_back(round(p.uRatio * w), round(p.vRatio * h));
     }
 
-    // 绘制四边形
+    /**
+     * 绘制多条折线
+     * img: 图像
+     * pts: 顶点数组(多边形顶点的集合)
+     * isClosed: 折线是否闭合
+     * color: 折线颜色
+     * thickness: 折线边缘的粗细
+     * lineType: 线段类型,见 #LineTypes(LINE_8 / LINE_4 / LINE_AA 等)
+     * shift: 顶点坐标的小数点位数(除以 2^shift 得到真实坐标)
+     */
     cv::polylines(image, std::vector<std::vector<cv::Point>>{pts}, true,
                   cv::Scalar(0, 255, 0), 3);
 
