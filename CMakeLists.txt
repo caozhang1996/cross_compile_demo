@@ -19,6 +19,16 @@ install(TARGETS ${PROJECT_NAME}
 enable_testing()
 add_test(NAME machine_check COMMAND ${PROJECT_NAME})
 
+# ── 坐标变换演示：双目外参 R/T 的教学代码（纯数学，无依赖）───
+# 造三个假坐标系(棋盘W/左相机A/右相机B)，用既有外参求 A→B 的相对变换，
+# 并用"两条路线算同一个点"验证。见 transform_demo/main.cpp 顶部注释。
+add_executable(transform_demo src/transform_demo/main.cpp)
+target_compile_features(transform_demo PRIVATE cxx_std_14)
+
+install(TARGETS transform_demo
+  RUNTIME DESTINATION lib/${PROJECT_NAME}
+)
+
 # ── CUDA 实验目标：真正的 GPU 程序（src/cuda_demo/main.cu）───
 # 只在交叉构建里使用 CUDA：GPU 产物是给板子的；native(x86、无 GPU) 保持
 # 纯 C++，不引入 nvcc 依赖。
