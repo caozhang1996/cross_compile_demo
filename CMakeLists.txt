@@ -88,4 +88,19 @@ if(CMAKE_CROSSCOMPILING)
     RUNTIME DESTINATION lib/${PROJECT_NAME}
   )
 
+  add_executable(mono_calibrator
+    src/opencv_demo/mono_calibrator/src/main.cpp
+    src/opencv_demo/mono_calibrator/src/mono_calibrator.cpp
+  )
+
+  target_compile_features(mono_calibrator PRIVATE cxx_std_17)  # main.cpp 用了 std::filesystem
+  target_include_directories(mono_calibrator PRIVATE
+    ${OpenCV_INCLUDE_DIRS}
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/opencv_demo/mono_calibrator/include)
+  target_link_libraries(mono_calibrator PRIVATE ${OpenCV_LIBS})
+
+  install(TARGETS mono_calibrator
+    RUNTIME DESTINATION lib/${PROJECT_NAME}
+  )
+
 endif()

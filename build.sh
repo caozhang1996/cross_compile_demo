@@ -6,8 +6,9 @@
 #   ./build.sh cross    # 交叉编译（aarch64），产物安装到 install-cross/
 #   ./build.sh run                # 伪板运行 cross 产物（qemu-aarch64），默认 cross_compile_demo
 #   ./build.sh run cuda_demo      # 伪板运行 GPU demo（cuda_demo，CPU 降级分支）
-#   ./build.sh run fast_check_chessboard [图像目录]  # 伪板运行 OpenCV 棋盘格检测
-#   ./build.sh run draw_points <输入图像> <输出文件夹>  # 伪板运行 OpenCV 画引导框 demo
+#   ./build.sh run fast_check_chessboard [图像目录]     # 伪板运行 OpenCV 棋盘格检测
+#   ./build.sh run draw_points <输入图像> <输出文件夹>    # 伪板运行 OpenCV 画引导框 demo
+#   ./build.sh run mono_calibrator <输入图像> <输出参数>  # 伪板运行 OpenCV 单目标定 demo
 #   ./build.sh test     # CTest：原生 + cross 各跑一遍
 #   ./build.sh clean    # 删除 build-*/ 和 install-*/
 #
@@ -46,6 +47,10 @@ FAST_CHECK_IMAGES="$SRC_DIR/src/opencv_demo/fast_check_chessboard/test_images"
 DRAW_POINTS_BIN="$CROSS_INSTALL/lib/cross_compile_demo/draw_points"
 # OpenCV draw_points demo 的测试图目录
 DRAW_POINTS_IMAGES="$SRC_DIR/src/opencv_demo/draw_points/test_images"
+
+MONO_CALIBRATOR_BIN="$CROSS_INSTALL/lib/cross_compile_demo/mono_calibrator"
+# OpenCV mono_calibrator demo 的测试图目录
+MONO_CALIBRATOR_IMAGES="$SRC_DIR/src/opencv_demo/mono_calibrator/test_images/right"
 
 configure_native() {
     cmake -S "$SRC_DIR" -B "$NATIVE_DIR" \
@@ -108,6 +113,14 @@ case "${1:-all}" in
         RUN_ARGS=("${3:?用法: ./build.sh run draw_points <输入图像> <输出文件夹>}"
                   "${4:?用法: ./build.sh run draw_points <输入图像> <输出文件夹>}")
         ;;
+      mono_calibrator)
+        RUN_BIN="$MONO_CALIBRATOR_BIN"
+        setup_opencv_env
+        # 例：./build.sh run mono_calibrator "src/opencv_demo/mono_calibrator/test_images/left"
+        # 全部透传：<图像目录> [棋盘宽] [棋盘高] [格子mm] [畸变数]，
+        # 一个不漏地交给 main.cpp（不传则用 main.cpp 内置默认值）
+        RUN_ARGS=("${@:3}")
+        ;;
       *)                                 # 默认 cross_compile_demo；$2 非目标名时整体当参数传下去
         RUN_BIN="$CROSS_BIN"
         RUN_ARGS=("${@:2}")
@@ -130,7 +143,7 @@ case "${1:-all}" in
     ;;
   *)
     echo "用法: $0 [native|cross|run|test|clean]"
-    echo "      $0 run [cross_compile_demo|cuda_demo|fast_check_chessboard|draw_points] [参数…]"
+    echo "      $0 run [cross_compile_demo|cuda_demo|fast_check_chessboard|draw_points|mono_calibrator] [参数…]"
     echo "      $0 run draw_points <输入图像> <输出文件夹>"
     exit 1
     ;;
