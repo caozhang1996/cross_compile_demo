@@ -72,7 +72,7 @@ if(CMAKE_CROSSCOMPILING)
   target_include_directories(fast_check_chessboard PRIVATE ${OpenCV_INCLUDE_DIRS})
   target_link_libraries(fast_check_chessboard PRIVATE ${OpenCV_LIBS})
 
-
+  # 画框程序
   add_executable(draw_points
     src/opencv_demo/draw_points/src/main.cpp
     src/opencv_demo/draw_points/src/prompt_box.cpp
@@ -88,6 +88,7 @@ if(CMAKE_CROSSCOMPILING)
     RUNTIME DESTINATION lib/${PROJECT_NAME}
   )
 
+  # 标定单目内参
   add_executable(mono_calibrator
     src/opencv_demo/mono_calibrator/src/main.cpp
     src/opencv_demo/mono_calibrator/src/mono_calibrator.cpp
@@ -100,6 +101,24 @@ if(CMAKE_CROSSCOMPILING)
   target_link_libraries(mono_calibrator PRIVATE ${OpenCV_LIBS})
 
   install(TARGETS mono_calibrator
+    RUNTIME DESTINATION lib/${PROJECT_NAME}
+  )
+
+  # 标定双目外参
+  add_executable(stereo_calibrator
+    src/opencv_demo/stereo_calibrator/src/main.cpp
+    src/opencv_demo/stereo_calibrator/src/mono_calibrator.cpp
+    src/opencv_demo/stereo_calibrator/src/stereo_calibrator.cpp
+    src/opencv_demo/stereo_calibrator/src/utils.cpp
+  )
+
+  target_compile_features(stereo_calibrator PRIVATE cxx_std_17)  # main.cpp 用了 std::filesystem
+  target_include_directories(stereo_calibrator PRIVATE
+    ${OpenCV_INCLUDE_DIRS}
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/opencv_demo/stereo_calibrator/include)
+  target_link_libraries(stereo_calibrator PRIVATE ${OpenCV_LIBS})
+
+  install(TARGETS stereo_calibrator
     RUNTIME DESTINATION lib/${PROJECT_NAME}
   )
 

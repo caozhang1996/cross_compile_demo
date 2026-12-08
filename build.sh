@@ -52,6 +52,10 @@ MONO_CALIBRATOR_BIN="$CROSS_INSTALL/lib/cross_compile_demo/mono_calibrator"
 # OpenCV mono_calibrator demo 的测试图目录
 MONO_CALIBRATOR_IMAGES="$SRC_DIR/src/opencv_demo/mono_calibrator/test_images/right"
 
+STEREO_CALIBRATOR_BIN="$CROSS_INSTALL/lib/cross_compile_demo/stereo_calibrator"
+# OpenCV stereo_calibrator demo 的测试图目录
+STEREO_CALIBRATOR_IMAGES="$SRC_DIR/src/opencv_demo/stereo_calibrator/test_images"
+
 configure_native() {
     cmake -S "$SRC_DIR" -B "$NATIVE_DIR" \
           -DCMAKE_BUILD_TYPE=Release \
@@ -121,6 +125,14 @@ case "${1:-all}" in
         # 一个不漏地交给 main.cpp（不传则用 main.cpp 内置默认值）
         RUN_ARGS=("${@:3}")
         ;;
+      stereo_calibrator)
+        RUN_BIN="$STEREO_CALIBRATOR_BIN"
+        setup_opencv_env
+        # 例：./build.sh run stereo_calibrator "src/opencv_demo/mono_calibrator/test_images"
+        # 全部透传：<图像目录> [棋盘宽] [棋盘高] [格子mm] [畸变数]，
+        # 一个不漏地交给 main.cpp（不传则用 main.cpp 内置默认值）
+        RUN_ARGS=("${@:3}")
+        ;;
       *)                                 # 默认 cross_compile_demo；$2 非目标名时整体当参数传下去
         RUN_BIN="$CROSS_BIN"
         RUN_ARGS=("${@:2}")
@@ -143,8 +155,10 @@ case "${1:-all}" in
     ;;
   *)
     echo "用法: $0 [native|cross|run|test|clean]"
-    echo "      $0 run [cross_compile_demo|cuda_demo|fast_check_chessboard|draw_points|mono_calibrator] [参数…]"
+    echo "      $0 run [cross_compile_demo|cuda_demo|fast_check_chessboard|draw_points|mono_calibrator|stereo_calibrator] [参数…]"
     echo "      $0 run draw_points <输入图像> <输出文件夹>"
+    echo "      $0 run mono_calibrator <输入图像> <参数...>"
+    echo "      $0 run stereo_calibrator <输入图像> <参数...>"
     exit 1
     ;;
 esac
