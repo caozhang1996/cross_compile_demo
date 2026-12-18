@@ -64,6 +64,12 @@ namespace stereo_calib
       return -1;
     }
 
+    // 打印两相机之间的平移向量 T（单位 mm）
+    // T 是 stereoCalibrate 输出的 3×1 向量：从左相机光心指向右相机光心
+    // T.at<double>(0,0) 即基线 baseline——两相机沿 X 方向的距离（工程参考 60mm）
+    std::printf("relative translation T (mm): tx=%.3f  ty=%.3f  tz=%.3f\n",
+                T.at<double>(0, 0), T.at<double>(1, 0), T.at<double>(2, 0));
+
     // cv::Mat R1, R2, P1, P2, Q;
 
     // cv::Rect roi_left, roi_right;
