@@ -3,7 +3,7 @@
 namespace stereo_calib
 {
   // 你站在相机后方，看向镜头前方（+Z 指向物体）
-  // 相机坐标系示例图如下
+  // 相机坐标系示例图如下（右手坐标系）
   //           +Z（向前，指向画面里的物体）
   //            ↗
   //           /
@@ -18,9 +18,38 @@ namespace stereo_calib
   // yaw(绕 Y): 相机向左/向右转
   // roll(绕Z): 相机绕自己"看向的方向"(光轴)
 
+  // 三个基础旋转矩阵(绕单轴):
+  // 绕 X 轴转 α (x 分量不动, y/z 平面转):
+  // Rx(α) = | 1    0     0   |
+  //         | 0   cosα  −sinα |
+  //         | 0   sinα   cosα |
+  // 对应相机坐标系: 绕 X(pitch) = 低头抬头, 旋转发生在 Y-Z 平面(上下平面)。
+
+  // 绕 Y 轴转 β (y 分量不动, x/z 平面转):
+  // Ry(β) = | cosβ   0   sinβ |
+  //         | 0      1    0   |
+  //         | −sinβ  0   cosβ |
+  // 对应相机坐标系: 绕 Y(yaw) = 左右转身, 旋转发生在 X-Z 平面(水平面)。
+
+  // 绕 Z 轴转 γ (z 不动, x/y 平面转):
+  // Rz(γ) = | cosγ  −sinγ  0 |
+  //         | sinγ   cosγ  0 |
+  //         | 0      0     1 |
+  // 对应相机坐标系: 绕 Z(roll)= 绕光轴转圈,旋转发生在 X-Y 平面。
+
+  // R = Rz(γ) · Ry(β) · Rx(α)(先绕 X,再绕 Y, 最后绕 Z, 这是最常见的顺序):
+  // R = | cosγcosβ    −sinγcosα + cosγsinβsinα    sinγsinα + cosγsinβcosα |
+  //     | sinγcosβ    cosγcosα + sinγsinβsinα    −cosγsinα + sinγsinβcosα |
+  //     | −sinβ              cosβsinα                    cosβcosα         |
+
   cv::Vec3f ConvertRotationMatrixToEulerAngles(const cv::Mat &R)
   {
     // 从旋转矩阵计算欧拉角 (XYZ顺序)
+    // R(0,0) = cosγcosβ, R(1,0) = sinγcosβ, 平方和:
+    // cos²γcos²β + sin²γcos²β = cos²β(cos²γ+sin²γ) = cos²β
+    // → sy = |cosβ|
+    // 它是一切的分母, 是用来"消去
+    // cosβ"的那个公共因子(同时也是奇异检测: cosβ = 0 就退化)。
     float sy = sqrt(R.at<double>(0, 0) * R.at<double>(0, 0) +
                     R.at<double>(1, 0) * R.at<double>(1, 0));
     bool singular = sy < 1e-6;
@@ -29,11 +58,20 @@ namespace stereo_calib
     if (!singular)
     {
       x = atan2(R.at<double>(2, 1), R.at<double>(2, 2));
-      y = atan2(-R.at<double>(2, 0), sy);
+      y = atan2(-R.at<double>(2, 0), sy);  // 负号抵消掉 −sinβ 的负号
       z = atan2(R.at<double>(1, 0), R.at<double>(0, 0));
     }
     else
     {
+      // 该奇异分支在防什么
+      // bool singular = sy < 1e-6;   // sy = |cosβ| ≈ 0 → β = ±90°
+      // β = 90° 时 cosβ = 0:
+      // R(2,1) = cosβ·sinα = 0     R(2,2) = cosβ·cosα = 0    ← 变成 0/0，无法比
+      // R(1,0) = sinγ·cosβ = 0     R(0,0) = cosγ·cosβ = 0    ← 同样 0/0
+      // 除数为 0,两个 atan2 全废; 而且物理上 α 和 γ
+      // 会变成同一个旋转(万向锁),无法分开。
+
+      // 所以代码换一对"不含 cosβ"的数据:
       x = atan2(-R.at<double>(1, 2), R.at<double>(1, 1));
       y = atan2(-R.at<double>(2, 0), sy);
       z = 0;
