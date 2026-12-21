@@ -14,4 +14,9 @@ namespace stereo_calib
    */
   int JudgePoseRichness(const std::vector<cv::Vec3d> &euler_angles,
                         double pose_diversity_angle_threshold);
+
+  /**
+   * 将 Mat 格式转换为字符串格式
+   */
+  std::string ConvertMatToString(const cv::Mat &mat);
 }  // namespace stereo_calib

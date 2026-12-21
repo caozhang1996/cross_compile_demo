@@ -52,6 +52,14 @@ namespace stereo_calib
         int flags,
         const cv::TermCriteria &criteria);
 
+    // 对标定出来的数据进行校验
+    // 主要是校验左右单目的主点坐标和标定完双目后双目的主点坐标
+    bool ValidateParams(const cv::Mat &K1,
+                        const cv::Mat &K2,
+                        const cv::Mat &P1,
+                        const cv::Mat &T,
+                        const cv::Size &image_size);
+
    private:
     std::vector<std::vector<cv::Point3f>> points_world_xyz_;
     std::vector<std::vector<cv::Point2f>> left_points_pixel_xy_;
@@ -64,6 +72,20 @@ namespace stereo_calib
     float board_len_ = 30.0;  // unit: mm
     float rms_threshold_ = 0.4;
 
+    // 姿态多样性阈值
     double pose_diversity_angle_threshold_ = 20.0;
+
+    // ?
+    double alpha_stereo_rectify_ = -1;
+
+    // 主点校验时阈值
+    double mono_cx_threhold_ = 30.0;  // unit: mm
+    double mono_cy_threhold_ = 30.0;
+    double stereo_cx_threhold_ = 50.0;
+    double stereo_cy_threhold_ = 50.0;
+
+    // 双目外参标定参考值和差异阈值
+    double baseline_ref_ = 60.0;             // unit: mm
+    double baseline_diff_threshold_ = 10.0;  // unit: mm
   };
 }  // namespace stereo_calib

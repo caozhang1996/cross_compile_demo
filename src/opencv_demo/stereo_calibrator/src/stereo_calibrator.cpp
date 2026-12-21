@@ -70,28 +70,60 @@ namespace stereo_calib
     std::printf("relative translation T (mm): tx=%.3f  ty=%.3f  tz=%.3f\n",
                 T.at<double>(0, 0), T.at<double>(1, 0), T.at<double>(2, 0));
 
-    // cv::Mat R1, R2, P1, P2, Q;
+    // cv::stereoRectify: 算"把相机掰正"
+    // 它在干什么:
+    // 真实的两台相机,朝向不平行(R)、位置也不完全水平(T)。它计算出把左右相机都拧成"理想双目"所需的全部数学量。
+    // 类比: 拍照遇到相框挂歪了, stereoRectify
+    // 告诉你"左边该逆时针转几度、右边该顺时针转几度, 才能挂正"。
+    // 它只出"该扭多少"的方案, 不具体执行该方案。
+    // 输出:
 
-    // cv::Rect roi_left, roi_right;
-    // cv::stereoRectify(K1, D1, K2, D2, image_size_, R, T, R1, R2, P1, P2, Q,
-    //                   cv::CALIB_ZERO_DISPARITY, alpha_stereo_rectify_,
-    //                   image_size_, &roi_left, &roi_right);
-    // LOG_F(INFO, "P1:\n%s", ConvertMatToString(P1).c_str());
+    // 输出	     是什么	                         通俗说法
+    // R1	左相机的"校正旋转"	             左相机该转多少才能面对正
+    // R2	右相机的"校正旋转"	             右相机该转多少才能和 R1 平行、行对齐
+    // P1	左相机新坐标系下的投影矩阵 (3×4) 	 掰正之后,3D点怎么变成左图的像素
+    // P2	右相机新坐标系下的投影矩阵	       掰正之后,3D点怎么变成右图的像素
+    // Q	视差→深度的变换矩阵 (4×4)         后面算深度、点云全靠它
+    // P1 它直接装的是校正后主点和焦距
+    cv::Mat R1, R2, P1, P2, Q;
+    cv::Rect roi_left, roi_right;
+    cv::stereoRectify(K1, D1, K2, D2, image_size_, R, T, R1, R2, P1, P2, Q,
+                      cv::CALIB_ZERO_DISPARITY, alpha_stereo_rectify_,
+                      image_size_, &roi_left, &roi_right);
+    std::printf("P1:%s\n", ConvertMatToString(P1).c_str());
+    std::printf("P2:%s\n", ConvertMatToString(P2).c_str());
 
-    // cv::Mat map_lx, map_ly;
-    // cv::Mat map_rx, map_ry;
+    // cv::initUndistortRectifyMap: 把"掰"的动作预制成查表
+    // 它做了什么数学(这段是真正的核心): 对每个输出像素 (u,v):
 
-    // cv::initUndistortRectifyMap(K1, D1, R1, P1, image_size_, CV_32FC1,
-    // map_lx,
-    //                             map_ly);
+    // 1、反投影: 用新投影矩阵 P 的逆,把像素 (u,v) 反算成"相机新坐标系里的一个
+    // 3D 点"——这一步把"图像坐标"变回"3D 坐标"。
 
-    // cv::initUndistortRectifyMap(K2, D2, R2, P2, image_size_, CV_32FC1,
-    // map_rx,
-    //                             map_ry);
+    // 2、回到原相机: 这个 3D 点是在"掰正后的坐标系"里的, 得先乘
+    // R1（校正旋转的逆）把它放回"原来歪着的老相机坐标系"。
 
-    // bool is_ok = ValidateParams(K1, K2, P1, T, image_size_);
-    // RETURN_WHEN_ERROR(is_ok != true, STEREO_RESULT_VALIDATION_FAILED,
-    //                   "参数校验没通过, 标定失败");
+    // 3、投影回原图 : 用老内参 K1 和畸变 D1, 把 3D
+    // 点投回原始畸变图像,得到原图采样坐标 (x', y')。
+
+    // 4、把 (x', y') 存进表里。
+
+    // 补充说明：
+    // map_lx(u,v) = "输出图像里坐标 (u,v) 这个像素,应该从原图的第几列（x）取"
+    // map_ly(u,v) = "输出图像里坐标 (u,v) 这个像素,应该从原图的第几行（y）取"
+    cv::Mat map_lx, map_ly;
+    cv::Mat map_rx, map_ry;
+    cv::initUndistortRectifyMap(K1, D1, R1, P1, image_size_, CV_32FC1, map_lx,
+                                map_ly);
+
+    cv::initUndistortRectifyMap(K2, D2, R2, P2, image_size_, CV_32FC1, map_rx,
+                                map_ry);
+
+    bool is_ok = ValidateParams(K1, K2, P1, T, image_size_);
+    if (!is_ok)
+    {
+      std::printf("参数校验没通过, 标定失败\n");
+      return -1;
+    }
 
     // if (save_dir != "")
     // {
@@ -112,11 +144,11 @@ namespace stereo_calib
 
     // // 使用计算出的欧拉角
     // EulerAngles angles = RotMatrixToEuler(R);
-    // LOG_F(INFO, "相对旋转矩阵R对应的欧拉角: roll=%.2f°, pitch=%.2f°,
+    // LOG_F( "相对旋转矩阵R对应的欧拉角: roll=%.2f°, pitch=%.2f°,
     // yaw=%.2f°",
     //       angles.roll, angles.pitch, angles.yaw);
 
-    // LOG_F(INFO, "标定通过");
+    // LOG_F( "标定通过");
     return 0;
   }
 
@@ -326,5 +358,82 @@ namespace stereo_calib
         JudgePoseRichness(euler_angles, pose_diversity_angle_threshold_);
 
     return status;
+  }
+
+  bool StereoCalibrator::ValidateParams(const cv::Mat &K1,
+                                        const cv::Mat &K2,
+                                        const cv::Mat &P1,
+                                        const cv::Mat &T,
+                                        const cv::Size &image_size)
+  {
+    bool is_params_ok = true;
+    double half_width = image_size.width / 2.0;
+    double half_height = image_size.height / 2.0;
+
+    // Validate mono params
+    if ((abs(K1.at<double>(0, 2) - half_width)) >= mono_cx_threhold_)
+    {
+      is_params_ok = false;
+      std::printf("左目主点 cx 坐标偏移超过%f, 建议更换相机并重新标定\n",
+                  mono_cx_threhold_);
+    }
+
+    if ((abs(K1.at<double>(1, 2) - half_height)) >= mono_cy_threhold_)
+    {
+      is_params_ok = false;
+      std::printf("左目主点 cy 坐标偏移超过%f, 建议更换相机并重新标定\n",
+                  mono_cy_threhold_);
+    }
+
+    if ((abs(K2.at<double>(0, 2) - half_width)) >= mono_cx_threhold_)
+    {
+      is_params_ok = false;
+      std::printf("右目主点 cx 坐标偏移超过%f, 建议更换相机并重新标定\n",
+                  mono_cx_threhold_);
+    }
+
+    if ((abs(K2.at<double>(1, 2) - half_height)) >= mono_cy_threhold_)
+    {
+      is_params_ok = false;
+      std::printf("右目主点 cy 坐标偏移超过%f, 建议更换相机并重新标定\n",
+                  mono_cy_threhold_);
+    }
+
+    // Validate stereo params
+    std::printf("stereo_cx_th: %f, stereo_cy_th: %f\n", stereo_cx_threhold_,
+                stereo_cy_threhold_);
+    if ((abs(P1.at<double>(0, 2) - half_width)) >= stereo_cx_threhold_)
+    {
+      is_params_ok = false;
+      std::printf("双目主点 cx 坐标偏移超过%f, 建议重新标定\n",
+                  stereo_cx_threhold_);
+    }
+
+    if ((abs(P1.at<double>(1, 2) - half_height)) >= stereo_cy_threhold_)
+    {
+      is_params_ok = false;
+      std::printf("双目主点 cy 坐标偏移超过%f, 建议重新标定\n",
+                  stereo_cy_threhold_);
+    }
+
+    double baseline_signed = T.at<double>(0);
+    double baseline_diff = abs(abs(baseline_signed) - baseline_ref_);
+    if (baseline_diff > baseline_diff_threshold_)
+    {
+      is_params_ok = false;
+      std::printf(
+          "双目基线与参考值偏差过大, 建议重新标定。baseline = %.2f mm, "
+          "与参考值 %.2f mm 相差 %.2f mm\n",
+          abs(baseline_signed), baseline_ref_, baseline_diff);
+    }
+
+    if (baseline_signed > 0)
+    {
+      is_params_ok = false;
+      std::printf("双目左右相机装反了,请检查相机。 baseline_signed: %f\n",
+                  baseline_signed);
+    }
+
+    return is_params_ok;
   }
 }  // namespace stereo_calib

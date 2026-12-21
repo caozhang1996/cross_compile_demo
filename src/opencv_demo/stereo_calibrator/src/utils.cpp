@@ -80,6 +80,9 @@ namespace stereo_calib
     // 转换为度数
     cv::Vec3f angle(x * 180.0 / CV_PI, y * 180.0 / CV_PI, z * 180.0 / CV_PI);
 
+    std::printf(
+        "相对旋转矩阵R对应的欧拉角: roll=%.2f°, pitch=%.2f°, yaw=%.2f°\n",
+        angle[2], angle[0], angle[1]);
     return angle;
   }
 
@@ -150,5 +153,12 @@ namespace stereo_calib
     }
 
     return 0;
+  }
+
+  std::string ConvertMatToString(const cv::Mat &mat)
+  {
+    std::stringstream ss;
+    ss << cv::format(mat, cv::Formatter::FMT_DEFAULT);
+    return ss.str();
   }
 }  // namespace stereo_calib
