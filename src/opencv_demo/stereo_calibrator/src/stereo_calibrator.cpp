@@ -312,12 +312,44 @@ namespace stereo_calib
       const std::vector<cv::Point3f> &object_points = objectPoints[i];
 
       cv::Mat rvec1, tvec1;
+
+      // 用左相机内参 (K1,D1) 把"世界点→左图像素"解成外参位姿 (rvec1,tvec1)
+      // 即标定板在左相机坐标系下的位姿：X_L = R1·W + t1
+      // rvec1 为 3 * 1 的向量，举例如下：
+      // rvec = (0.1,
+      //         0.2,
+      //         0.3)
+
+      // 第1步：模长 θ = √(0.1² + 0.2² + 0.3²)
+      //               = √(0.01 + 0.04 + 0.09)
+      //               = √0.14
+      //               = 0.3742 rad  ≈ 21.44°      ← 旋转角
+
+      // 第2步：方向 n = rvec / θ
+      //               = (0.1/0.3742, 0.2/0.3742, 0.3/0.3742)
+      //               = (0.2673, 0.5345, 0.8018)   ← 旋转轴（单位向量）
+      // 验证一下它确实还是单位长度:0.2673² + 0.5345² + 0.8018² = 0.0714 +
+      // 0.2857 + 0.6429 = 1.0 ✓
+
+      // 所以这个 rvec 的意思是:
+      // 绕斜轴 (0.267, 0.535, 0.802) 转 21.44°。
       cv::solvePnP(object_points, left_corners, K1, D1, rvec1, tvec1);
+
       cv::Mat R1, R2;
+
+      // 旋转向量 rvec1 → 旋转矩阵 R1（后面做矩阵乘法要用矩阵，不用向量）
       cv::Rodrigues(rvec1, R1);
+
+      // 把"标定板在左相机系的位姿"搬到右相机系，用双目标定求出的相对外参
+      // (R,T)：
+      //   旋转：R2 = R · R1
+      //   平移：t2 = R · t1 + T
       R2 = R * R1;
       cv::Mat tvec2 = R * tvec1 + T;
       cv::Mat rvec2;
+
+      // 再转回旋转向量 rvec2，因为下面的 projectPoints 接受的是
+      // rvec（不是矩阵）
       cv::Rodrigues(R2, rvec2);
 
       // Collect pose euler angles
