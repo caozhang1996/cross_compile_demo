@@ -50,5 +50,5 @@ K 固定：A_i · X · B_i = A_j · X · B_j  ⇒  整理成  A·X = X·B
 
 ## 后续接入构建
 
-待实现 `HandEyeCalibrator::CalibrateHandEye` 后，在 `CMakeLists.txt` 交叉分支加 `add_executable(handeye_calibrator ...)`，
-并在 `build.sh` 的 `run` 分支加对应项（和 mono/stereo 一样的 OpenCV 环境：`setup_opencv_env`）。
+待实现 `HandEyeCalibrator::CalibrateHandEye` 后，在本目录加 `CMakeLists.txt` 定义 `add_executable(handeye_calibrator ...)`，
+并在 `src/opencv_demo/CMakeLists.txt` 里 `add_subdirectory(handeye_calibrator)`、`build.sh` 的 `run` 分支加对应项（和 mono/stereo 一样的 OpenCV 环境：`setup_opencv_env`）。

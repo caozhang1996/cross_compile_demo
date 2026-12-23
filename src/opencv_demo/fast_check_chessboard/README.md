@@ -37,7 +37,7 @@
 
 **参数**：`<图像目录> [棋盘内角 宽 高]`，默认目录 `test_images`、内角 `11×8`（图在 `test_images/left|right/`，各 18 张）。
 
-**动手改的落点**：CMakeLists 交叉分支里 `find_package(OpenCV)` + `add_executable(fast_check_chessboard ...)`；build.sh 的 `run` 分支新增 `fast_check_chessboard` 选择，顺带处理 `LD_LIBRARY_PATH` 与 `QEMU_LD_PREFIX`。
+**动手改的落点**：`src/opencv_demo/CMakeLists.txt` 里 `find_package(OpenCV)`，本目录 `CMakeLists.txt` 里 `add_executable(fast_check_chessboard ...)`；build.sh 的 `run` 分支有 `fast_check_chessboard` 选择，顺带处理 `LD_LIBRARY_PATH` 与 `QEMU_LD_PREFIX`。
 
 ## 一个诚实的提醒
 

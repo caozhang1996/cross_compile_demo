@@ -54,7 +54,7 @@ sudo apt install g++-aarch64-linux-gnu qemu-user
 
 ```
 .
-├── CMakeLists.txt                          # 唯一的工程文件：所有 target 都在这里
+├── CMakeLists.txt                          # 顶层：project + enable_testing + add_subdirectory 各子工程
 ├── build.sh                                # 一键脚本：native/cross/run/test/clean
 ├── run-on-qemu.sh                          # 伪板运行脚本（qemu-aarch64 -L …）
 ├── src/

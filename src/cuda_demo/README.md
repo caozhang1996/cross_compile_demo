@@ -28,7 +28,7 @@
 | `-I/-L /sysroot/usr/local/cuda-12.2/...` | 头文件与链接库取自**虚拟板子的目录**（那里面是 aarch64 的 CUDA 12.2） |
 | `--generate-code=arch=compute_87,code=[compute_87,sm_87]` | 为 Orin 的 GPU（Ampere GA10B，计算能力 8.7）生成 SASS；来自 CMakeLists 的 `CUDA_ARCHITECTURES 87` |
 
-这些参数在工程里的落点：toolchain 文件按 `SYSTEM_TAG` 的 if/elseif 分支选定 `CMAKE_CUDA_COMPILER` 和 `CMAKE_CUDA_FLAGS`（`orin-8.6.2` → CUDA 12.2）；CMakeLists 里 `set_target_properties(... PROPERTIES CUDA_ARCHITECTURES 87)` 定算力。同样一条 `./build.sh cross`，会附带编译并链接出这些 CUDA 目标。
+这些参数在工程里的落点：toolchain 文件按 `SYSTEM_TAG` 的 if/elseif 分支选定 `CMAKE_CUDA_COMPILER` 和 `CMAKE_CUDA_FLAGS`（`orin-8.6.2` → CUDA 12.2）；`cuda_demo/CMakeLists.txt` 里 `set_target_properties(... PROPERTIES CUDA_ARCHITECTURES 87)` 定算力。同样一条 `./build.sh cross`，会附带编译并链接出这些 CUDA 目标。
 
 ## 为什么 native 构建没有 CUDA 目标
 
